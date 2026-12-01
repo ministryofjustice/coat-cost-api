@@ -3,3 +3,7 @@ serviceAccount:
 
 env:
   APP_ENV: "development"
+  ATHENA_ROLE_ARN: "arn:aws:iam::593291632749:role/alpha_app_coat-cost-api"
+  ATHENA_REGION: "eu-west-1"
+  ATHENA_DATABASE: "cloud_optimisation_datamarts"
+  ATHENA_OUTPUT_BASE: "s3://alpha-athena-query-dump/"
