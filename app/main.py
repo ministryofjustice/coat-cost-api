@@ -1,3 +1,5 @@
+import logging
+
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import FastAPI, Request
 from fastapi.encoders import jsonable_encoder
@@ -5,6 +7,9 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
 from app.api.v1.router import router as v1_router
+
+# Catches info level logs for whole app
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 app = FastAPI(title="COAT API (FastAPI POC)")
 

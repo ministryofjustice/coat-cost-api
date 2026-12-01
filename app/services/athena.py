@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
@@ -8,6 +9,8 @@ import aioboto3  # type: ignore[import-untyped]
 from app.core.config import settings
 from app.schemas.daily import DailyCostQueryParams
 from app.services.query_builder import build_daily_cost_query
+
+logger = logging.getLogger(__name__)
 
 
 class AthenaService:
@@ -62,6 +65,13 @@ class AthenaService:
                 self._ap_expiration = creds["Expiration"]
                 user_id = response["AssumedRoleUser"]["AssumedRoleId"]
                 self._ap_output_location = f"{settings.athena_output_base}{user_id}/"
+
+                logger.info(
+                    "Assumed AP role %s (session %s), credentials expire %s",
+                    settings.athena_role_arn,
+                    settings.athena_role_session_name,
+                    self._ap_expiration,
+                )
 
             if self._ap_output_location is None:
                 raise RuntimeError(
