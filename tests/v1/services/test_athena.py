@@ -2,6 +2,7 @@ from datetime import date, datetime, timezone, timedelta
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+import logging
 
 from app.core.config import settings
 from app.schemas.daily import DailyCostQueryParams
@@ -261,3 +262,21 @@ async def test_get_session_refreshes_expiring_credentials(monkeypatch):
     await service._get_session()
 
     assert service._assume_role.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_get_session_logs_role_assumption_without_credentials(monkeypatch, caplog):
+    """Refresh logs the role, session and expiry, but never the credentials"""
+    monkeypatch.setattr(
+        settings, "athena_role_arn", "arn:aws:iam::123456789012:role/test-role"
+    )
+    monkeypatch.setattr(settings, "athena_output_base", "s3://test-query-dump/")
+    service = AthenaService()
+    service._assume_role = AsyncMock(return_value=FAKE_ASSUME_ROLE_RESPONSE)
+
+    with caplog.at_level(logging.INFO, logger="app.services.athena"):
+        await service._get_session()
+
+    assert "Assumed AP role arn:aws:iam::123456789012:role/test-role" in caplog.text
+    assert "fake-secret" not in caplog.text
+    assert "fake-token" not in caplog.text
