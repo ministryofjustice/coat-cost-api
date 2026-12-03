@@ -4,6 +4,8 @@ This doc explains how the COAT Cost API is deployed to the MOJ Cloud Platform, h
 
 It follows on from [Creating the Cloud Platform namespace](create-cloud-platform-namespace.md)
 
+For how the API reads its data from Analytical Platform, see [Analytical Platform integration](analytical-platform-integration.md).
+
 ## Contents
 
 - [Overview](#overview)
@@ -32,7 +34,7 @@ There are two halves to the setup:
 
 **One-off setup (in `cloud-platform-environments`)**
 
-1. A PR (reviewed by ask-cloud-platform) adds Terraform files (`ecr.tf`, `irsa.tf`, `serviceaccount.tf`) to the namespace.
+1. A PR (reviewed by ask-cloud-platform) adds Terraform files (`iam.tf`,`ecr.tf`, `irsa.tf`, `serviceaccount.tf`) to the namespace.
 2. When it merges, the Cloud Platform pipeline runs `terraform apply`
 3. That creates the AWS resources (ECR repo, IAM roles), the Kubernetes service accounts and writes the secrets and variables our pipeline needs straight into this repo. **Nobody adds those by hand.**
 
@@ -52,6 +54,8 @@ Each namespace in [`cloud-platform-environments`](https://github.com/ministryofj
 | `ecr.tf` | cloud-platform-terraform-ecr-credential  | An ECR repo for the image, and an IAM role gitHub Actions can assume with OIDC to push to it. Writes the ECR secrets and variables to this repo. |
 | `irsa.tf` | cloud-platform-terraform-irsa | A Kubernetes service account (`coat-cost-api-dev` / `coat-cost-api-prod`) linked to an IAM role. This is the AWS identity the running pod uses.  |
 | `serviceaccount.tf` | cloud-platform-terraform-serviceaccount | A deploy service account (`cd-serviceaccount`) that GitHub Actions uses to log into the cluster and run Helm. Writes the `KUBE_*` secrets to this repo. |
+| `irsa.tf` | cloud-platform-terraform-irsa | A Kubernetes service account (`coat-cost-api-dev` / `coat-cost-api-prod`) linked to an IAM role. This is the AWS identity the running pod uses. The `iam.tf` policy is attached to it in `role_policy_arns`. |
+| `iam.tf` | none (plain `aws_iam_policy`) | A policy that lets the IRSA role assume the Analytical Platform role. See [Analytical Platform integration](analytical-platform-integration.md). |
 
 **Don't forget:** `variables.tf` in each namespace also needs an `eks_cluster_name` variable, which the IRSA module uses.
 
@@ -137,7 +141,7 @@ What the chart deploys:
 
 - **Deployment**: one replica, running as the IRSA service account set in the environment's values file. The `securityContext` passes Cloud Platform's restricted pod security (non-root, no privilege escalation, all capabilities dropped, seccomp `RuntimeDefault`). Liveness and readiness probes call `/health`.
 - **Service**: `ClusterIP` on port 80, forwarding to the container's port 8000. It's only reachable from inside the cluster. There's no ingress or public URL yet.
-- **Secret**: holds `API_KEY`. The value comes from `--set apiKey=...` in the workflow, never from a values file. If it's missing, `helm` stops with `apiKey must be set with --set`. The Deployment reads it with `secretKeyRef`, so the key never appears in the Deployment itself.
+- **Secret**: holds `API_KEY`. The value comes from `--set apiKey=...` in the workflow, never from a values file. If it's missing, `helm` stops with `apiKey must be set with --set`. The Deployment reads it with `secretKeyRef`, so the key never appears in the Deployment itself. env in the values files is for plain settings like APP_ENV and the ATHENA_* settings for Analytical Platform (see Configuration). Anything secret goes through a Kubernetes Secret instead.
 
 Resources (CPU and memory) are left empty, so the pod gets the namespace's LimitRange defaults (100Mi memory and 10m CPU requested, limits of 1000Mi and 1 CPU). 
 
@@ -236,6 +240,7 @@ Releases so far:
 | Version | Date | Notes |
 | --- | --- | --- |
 | `v0.1.0` | 9 Nov 2026 | First test-prod release. `/health` working, `/daily` has no data access yet. |
+| `v0.2.0` | 3 Dec 2026 | `/daily` reads data from Analytical Platform. Logs AP role assumption. |
 
 ################ Temporary Section During POC ################
 
@@ -329,3 +334,7 @@ The readiness probe on `/health` isn't passing. Check the logs. `/health` must n
 **`helm` flags behave differently locally and in CI**
 
 The GitHub runner currently has Helm 3, and you may have Helm 4 locally. Some flags were renamed in Helm 4 (for example `--atomic` became `--rollback-on-failure`). The workflow prints `helm version` in the "Authenticate to the cluster" step.
+
+**`/daily` returns 502 with `AccessDenied`**
+
+The app can't reach its data in Analytical Platform. See [Troubleshooting](analytical-platform-integration.md#troubleshooting) in the AP integration doc.
