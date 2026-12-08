@@ -56,6 +56,12 @@ service:
   port: 80
   targetPort: 8000
 
+ingress:
+  enabled: false
+  host: ""
+  className: ""        # empty = "default" (via the template's default)
+  tlsSecretName: ""    # empty = uses the platform certificate
+
 
 resources: {}
   # We usually recommend not to specify default resources and to leave this as a conscious
