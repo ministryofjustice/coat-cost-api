@@ -7,3 +7,8 @@ env:
   ATHENA_REGION: "eu-west-1"
   ATHENA_DATABASE: "cloud_optimisation_datamarts"
   ATHENA_OUTPUT_BASE: "s3://alpha-athena-query-dump/"
+
+ingress:
+  enabled: true
+  host: coat-cost-api.service.justice.gov.uk
+  tlsSecretName: coat-cost-api-prod-cert
