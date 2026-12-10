@@ -180,9 +180,4 @@ git push
 
 `git status` will list lots of other teams' files from `main` during the merge. That's expected, and they won't appear in the PR diff.
 
-## Next steps
-
-The namespaces are only the base. Follow-on work:
-
-- **App deployment infrastructure:** an ECR repository for the image, a service account for GitHub Actions deploys, and cross-account access to Athena in the COAT AWS account through IRSA. The pods run in Cloud Platform's AWS account, not COAT's, so local AWS credentials won't carry over.
-- **DNS:** a hostname and ingress for the API.
+- DNS: done. See [DNS and HTTPS](deploying-to-cloud-platform.md#dns-and-https).
