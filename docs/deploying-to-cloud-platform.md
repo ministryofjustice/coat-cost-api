@@ -15,6 +15,7 @@ For how the API reads its data from Analytical Platform, see [Analytical Platfor
 - [The Helm chart](#the-helm-chart)
 - [Deploying to dev](#deploying-to-dev)
 - [Releasing to prod](#releasing-to-prod)
+- [DNS and HTTPS](#dns-and-https)
 - [Checking a deployment](#checking-a-deployment)
 - [Troubleshooting](#troubleshooting)
 
@@ -23,10 +24,10 @@ For how the API reads its data from Analytical Platform, see [Analytical Platfor
 
 The API runs in two Cloud Platform namespaces:
 
-| Environment | Namespace | How it gets deployed |
-| --- | --- | --- |
-| Dev | `coat-cost-api-dev` | Automatically on every merge to `main` |
-| Prod | `coat-cost-api-prod` | When a `v*` version tag is pushed (for example `v0.1.0`) |
+| Environment | Namespace | URL | How it gets deployed |
+| --- | --- | --- | --- |
+| Dev | `coat-cost-api-dev` | `https://coat-cost-api-dev.cloud-platform.service.justice.gov.uk` | Automatically on every merge to `main` |
+| Prod | `coat-cost-api-prod` | `https://coat-cost-api.service.justice.gov.uk` | When a `v*` version tag is pushed (for example `v0.1.0`) |
 
 ![How the COAT Cost API gets from GitHub to Cloud Platform](diagrams/deployment-flow.png)
 
@@ -131,6 +132,7 @@ helm/coat-cost-api/
 └── templates/
     ├── _helpers.tpl
     ├── deployment.yaml
+    ├── ingress.yaml
     ├── secret.yaml
     └── service.yaml
 ```
@@ -140,14 +142,15 @@ Values are layered: `values.yaml`, then `values-dev.yaml` or `values-prod.yaml`,
 What the chart deploys:
 
 - **Deployment**: one replica, running as the IRSA service account set in the environment's values file. The `securityContext` passes Cloud Platform's restricted pod security (non-root, no privilege escalation, all capabilities dropped, seccomp `RuntimeDefault`). Liveness and readiness probes call `/health`.
-- **Service**: `ClusterIP` on port 80, forwarding to the container's port 8000. It's only reachable from inside the cluster. There's no ingress or public URL yet.
+- **Service**: `ClusterIP` on port 80, forwarding to the container's port 8000. It's only reachable from inside the cluster.
+- **Ingress**: makes the API reachable at its URL over HTTPS. Turned on per environment with `ingress.enabled`. See [DNS and HTTPS](#dns-and-https).
 - **Secret**: holds `API_KEY`. The value comes from `--set apiKey=...` in the workflow, never from a values file. If it's missing, `helm` stops with `apiKey must be set with --set`. The Deployment reads it with `secretKeyRef`, so the key never appears in the Deployment itself. env in the values files is for plain settings like APP_ENV and the ATHENA_* settings for Analytical Platform (see Configuration). Anything secret goes through a Kubernetes Secret instead.
 
 Resources (CPU and memory) are left empty, so the pod gets the namespace's LimitRange defaults (100Mi memory and 10m CPU requested, limits of 1000Mi and 1 CPU). 
 
 `env` in the values files is for plain settings like `APP_ENV`. Anything secret goes through a Kubernetes Secret instead.
 
-The release is called `coat-cost-api`, so the Deployment, Service and Secret are all named `coat-cost-api` in each namespace.
+The release is called `coat-cost-api`, so the Deployment, Service, Secret and Ingress are all named `coat-cost-api` in each namespace.
 
 ### Checking chart changes locally
 
@@ -226,6 +229,56 @@ Prod only deploys when a version tag starting with `v` is pushed. Merging to `ma
 
 4. Watch the run in Actions > "♻️ Deploy to Production Namespace", then check the deployment (see below).
 
+## DNS and HTTPS
+
+| Environment | Host | DNS | Certificate |
+| --- | --- | --- | --- |
+| Dev | `coat-cost-api-dev.cloud-platform.service.justice.gov.uk` | Managed by Cloud Platform | Platform default |
+| Prod | `coat-cost-api.service.justice.gov.uk` | Our Route53 zone, delegated from `service.justice.gov.uk` | cert-manager (Let's Encrypt) |
+
+The Ingress is set in each environment's values file:
+
+```yaml
+ingress:
+  enabled: true
+  host: <host>
+  tlsSecretName: <secret>   # prod only. Leave out to use the platform certificate
+```
+
+Cloud Platform's external-dns creates the DNS record for the host automatically. Dev needs nothing else.
+
+### How the prod custom domain is set up
+
+1. **Zone and certificate** in `cloud-platform-environments`, in `coat-cost-api-prod`:
+   - `resources/route53.tf`: the Route53 zone, plus a secret `coat-cost-api-route53-zone-output` with its nameservers
+   - `certificate.yaml`: a `Certificate` for the domain, using the `letsencrypt-production` ClusterIssuer. Its `secretName` is the `tlsSecretName` in `values-prod.yaml`.
+2. **Get the nameservers** once that's applied:
+   ```bash
+   kubectl get secret coat-cost-api-route53-zone-output -n coat-cost-api-prod \
+     -o jsonpath='{.data.nameservers}' | base64 -d
+   ```
+3. **Delegate the subdomain** with a PR to [ministryofjustice/dns](https://github.com/ministryofjustice/dns). Add an NS record to `hostedzones/service.justice.gov.uk.yaml`, in alphabetical order:
+   ```yaml
+   coat-cost-api:
+     ttl: 172800
+     type: NS
+     values:
+       - <nameserver 1>.
+       - <nameserver 2>.
+       - <nameserver 3>.
+       - <nameserver 4>.
+   ```
+   Add a trailing dot to each nameserver. The secret prints them without one.
+4. **Wait for the certificate** to be issued. It stays `READY False` until the delegation is live:
+   ```bash
+   kubectl get certificate -n coat-cost-api-prod
+   ```
+5. **Turn on the Ingress** in `values-prod.yaml` and release.
+
+**Important:** don't delete or recreate the Route53 zone. AWS would give it new nameservers, the delegation would point at the old ones, and the 48-hour TTL means it could take up to two days to recover. If a Cloud Platform plan shows the zone being replaced, stop and check.
+
+Cert-manager renews the certificate automatically before it expires.
+
 **Things to note:**
 
 - **Only tag commits on `main`.** A tag push runs the workflow from the tagged commit, so tagging an unmerged branch would deploy unreviewed code to prod.
@@ -241,6 +294,7 @@ Releases so far:
 | --- | --- | --- |
 | `v0.1.0` | 9 Nov 2026 | First test-prod release. `/health` working, `/daily` has no data access yet. |
 | `v0.2.0` | 3 Dec 2026 | `/daily` reads data from Analytical Platform. Logs AP role assumption. |
+| `v0.3.0` | 10 Dec 2026 | Prod reachable at `coat-cost-api.service.justice.gov.uk`. |
 
 ################ Temporary Section During POC ################
 
