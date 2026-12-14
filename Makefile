@@ -8,6 +8,7 @@ build:
 run: build
 	docker run --rm \
 		-p 8000:8000 \
+		--env-file .env \
 		-v ~/.aws:/home/appuser/.aws:ro \
 		-e AWS_PROFILE=$(AWS_PROFILE) \
 		-e APP_ENV=development \
