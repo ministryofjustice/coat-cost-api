@@ -212,22 +212,41 @@ Workflow: `.github/workflows/cicd-deploy-to-prod.yml`
 
 Prod only deploys when a version tag starting with `v` is pushed. Merging to `main` doesn't touch prod.
 
-1. Make sure the change is merged and dev looks healthy.
-2. Update your local `main` and check you're on the right commit:
+1. Bump `version` in `pyproject.toml` (then run `uv lock`) and `appVersion` in `helm/coat-cost-api/Chart.yaml` to the new version, and merge to `main`.
+2. Make sure the change is merged and dev looks healthy.
+3. Update your local `main` and check you're on the right commit:
 
    ```bash
    git checkout main && git pull
    git log -1 --oneline
    ```
 
-3. Tag it and push the tag:
+4. Tag it with the same version and push the tag:
 
    ```bash
-   git tag v0.1.1
-   git push origin v0.1.1
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
-4. Watch the run in Actions > "♻️ Deploy to Production Namespace", then check the deployment (see below).
+5. Watch the run in Actions > "♻️ Deploy to Production Namespace", then check the deployment (see below).
+
+### Version check
+
+The workflow checks that the tag matches `pyproject.toml` and `appVersion`, and stops before building if they differ. To fix it, bump the versions, merge, then delete and push the tag again:
+
+```bash
+git tag -d vX.Y.Z && git push origin :refs/tags/vX.Y.Z
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+### Chart version
+
+`Chart.yaml` has two version fields:
+
+- `appVersion` is the app's version. Bump it on every release, to match the tag.
+- `version` is the version of the Helm chart itself. Only bump it when something under `helm/coat-cost-api/` changes, such as a template or values file. A release that only changes app code doesn't need it.
+
+The version check only compares the tag with `appVersion` and `pyproject.toml`, not with the chart `version`.
 
 ## DNS and HTTPS
 
