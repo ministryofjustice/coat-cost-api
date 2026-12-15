@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends
+from pydantic import ValidationError
 
 from app.schemas.daily import DailyCostQueryParams, DailyCostResponse, DailyCostRow
 from app.services.athena import AthenaService, get_athena_service
@@ -16,7 +17,11 @@ async def get_daily_cost(
     athena_service: AthenaService = Depends(get_athena_service),
 ) -> DailyCostResponse:
     raw_rows = await athena_service.get_daily_cost(params)
-    rows = [DailyCostRow(**row) for row in raw_rows]
+    try:
+        rows = [DailyCostRow(**row) for row in raw_rows]
+    except ValidationError as exc:
+        raise RuntimeError(
+            "Athena returned rows that dosen't match DailyCostRow") from exc
 
     return DailyCostResponse(
         account_name=params.account_name,
