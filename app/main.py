@@ -8,8 +8,9 @@ from pydantic import ValidationError
 
 from app.api.v1.router import router as v1_router
 
-# Catches info level logs for whole app
+# Root logging config : INFO and above from every module, in this format
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="COAT API (FastAPI POC)")
 
@@ -38,9 +39,12 @@ async def athena_runtime_error_handler(
     This is OUR service raising it deliberately (see AthenaService.wait_for_query),
     not a network/auth problem. Returns 500 (Internal Server Error) since
     the request was valid but we couldn't fulfil it."""
+    logger.error(
+        "Athena query failed: %s %s", request.method, request.url.path, exc_info=exc
+    )
     return JSONResponse(
         status_code=500,
-        content={"error": "Failed to retrieve cloud cost data", "details": str(exc)},
+        content={"error": "Failed to retrieve data"},
     )
 
 
@@ -53,9 +57,12 @@ async def aws_error_handler(request: Request, exc: Exception) -> JSONResponse:
     throttling - ClientError family). Returns 502 (Bad Gateway) rather than 500,
     since this signals 'we're fine, but an upstream service we depend on failed',
     which is more precise for monitoring/alerting than a generic 500."""
+    logger.error(
+        "AWS call failed: %s %s", request.method, request.url.path, exc_info=exc
+    )
     return JSONResponse(
         status_code=502,
-        content={"error": "AWS service error", "details": str(exc)},
+        content={"error": "AWS service error"},
     )
 
 
