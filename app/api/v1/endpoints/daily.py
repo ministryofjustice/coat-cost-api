@@ -18,11 +18,10 @@ async def get_daily_cost(
 ) -> DailyCostResponse:
     raw_rows = await athena_service.get_daily_cost(params)
     try:
-        rows = [DailyCostRow(**row) for row in raw_rows]
+        rows = [DailyCostRow.model_validate(row) for row in raw_rows]
     except ValidationError as exc:
-        raise RuntimeError(
-            "Athena returned rows that dosen't match DailyCostRow"
-        ) from exc
+        raise RuntimeError("Athena returned rows that don't match DailyCostRow"
+    ) from exc
 
     return DailyCostResponse(
         account_name=params.account_name,

@@ -111,12 +111,17 @@ class AthenaService:
 
     async def get_results(
         self, client: Any, query_execution_id: str
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, str | None]]:
+        """Fetches all result pages for a finished query and returns them as rows.
+        NULL values are returned as None (Athena omits VarCharValue for NULLs),
+        so they stay distinct from empty strings. Each endpoint's row schema
+        decides which columns may be None.
+        """
         paginator = client.get_paginator("get_query_results")
         pages = paginator.paginate(QueryExecutionId=query_execution_id)
 
         columns: list[str] = []
-        rows: list[dict[str, Any]] = []
+        rows: list[dict[str, str | None]] = []
 
         async for page in pages:
             if not columns:
@@ -126,14 +131,14 @@ class AthenaService:
                 ]
 
             for row in page["ResultSet"]["Rows"]:
-                values = [field.get("VarCharValue", "") for field in row["Data"]]
+                values = [field.get("VarCharValue") for field in row["Data"]]
                 rows.append(dict(zip(columns, values)))
 
         return rows[1:]  # first row is the header row
 
     async def run_query(
         self, query: str, execution_params: list[str]
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, str | None]]:
         session, output_location = await self._get_session()
         async with session.client(
             "athena", region_name=settings.athena_client_region
@@ -146,7 +151,7 @@ class AthenaService:
 
     async def get_daily_cost(
         self, params: DailyCostQueryParams
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, str | None]]:
         query, execution_params = build_daily_cost_query(params)
         return await self.run_query(query, execution_params)
 
