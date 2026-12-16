@@ -142,6 +142,38 @@ async def test_run_query_executes_start_wait_and_get_results():
     )
     assert result == [{"account_name": "LAA"}]
 
+@pytest.mark.asyncio
+async def test_get_results_keeps_nulls_distinct_from_empty_strings():
+    """A NULL cell (no VarCharValue) becomes None, while an empty string stays ''"""
+    service = AthenaService()
+
+    page = {
+        "ResultSet": {
+            "ResultSetMetadata": {
+                "ColumnInfo": [{"Name": "usage_date"}, {"Name": "tag_owner"}]
+            },
+            "Rows": [
+                {"Data": [{"VarCharValue": "usage_date"}, {"VarCharValue": "tag_owner"}]},
+                {"Data": [{"VarCharValue": "2026-12-01"}, {}]},
+                {"Data": [{"VarCharValue": "2026-12-02"}, {"VarCharValue": ""}]},
+            ],
+        }
+    }
+
+    async def fake_pages():
+        yield page
+
+    fake_client = MagicMock()
+    fake_client.get_paginator.return_value.paginate.return_value = fake_pages()
+
+    result = await service.get_results(fake_client, "query-id-123")
+
+    assert result == [
+        {"usage_date": "2026-12-01", "tag_owner": None},
+        {"usage_date": "2026-12-02", "tag_owner": ""},
+    ]
+
+    
 
 @pytest.mark.asyncio
 async def test_get_daily_cost_builds_query_and_calls_run_query():
