@@ -1,8 +1,10 @@
 from pydantic import Field, SecretStr
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env")
+
     # AWS / Athena
     aws_region: str = "eu-west-2"
     athena_database: str = "cur_v2_database"
@@ -28,9 +30,6 @@ class Settings(BaseSettings):
     @property
     def athena_client_region(self) -> str:
         return self.athena_region or self.aws_region
-
-    class Config:
-        env_file = ".env"
 
 
 # api_key is loaded from the environment by pydantic-settings
