@@ -2,22 +2,47 @@ from datetime import date
 
 from pydantic import BaseModel, Field, model_validator
 
+EXACT_MATCH = "Exact, case-sensitive match."
+
 
 class DailyCostQueryParams(BaseModel):
-    start_usage_date: date
-    end_usage_date: date
+    start_usage_date: date = Field(
+        description="Start of the date range (inclusive), YYYY-MM-DD"
+    )
+    end_usage_date: date = Field(
+        description="End of the date range (inclusive), YYYY-MM-DD"
+    )
 
-    account_name: str | None = None
-    region: str | None = None
-    environment: str | None = None
-    business_unit: str | None = None
-    application: str | None = None
-    namespace: str | None = None
-    service_area: str | None = None
-    owner: str | None = None
-    product_name: str | None = None
+    account_name: str | None = Field(
+        default=None, description=f"AWS account name. {EXACT_MATCH}"
+    )
+    region: str | None = Field(
+        default=None, description=f"AWS region code, e.g. eu-west-2. {EXACT_MATCH}"
+    )
+    environment: str | None = Field(
+        default=None, description=f"Environment, e.g. Production. {EXACT_MATCH}"
+    )
+    business_unit: str | None = Field(
+        default=None,
+        description=f"Business unit, e.g. HMPPS or Central Digital. {EXACT_MATCH}",
+    )
+    application: str | None = Field(
+        default=None, description=f"Application tag. {EXACT_MATCH}"
+    )
+    namespace: str | None = Field(
+        default=None, description=f"Cloud Platform namespace tag. {EXACT_MATCH}"
+    )
+    service_area: str | None = Field(
+        default=None, description=f"Service area tag. {EXACT_MATCH}"
+    )
+    owner: str | None = Field(default=None, description=f"Owner tag. {EXACT_MATCH}")
+    product_name: str | None = Field(
+        default=None, description=f"AWS product name. {EXACT_MATCH}"
+    )
 
-    limit: int = Field(default=100, ge=1, le=1500)  # row-limiter via pydantic Field
+    limit: int = Field(
+        default=100, ge=1, le=1500, description="Maximum rows to return."
+    )  # row-limiter via pydantic Field
 
     @model_validator(mode="after")
     def at_least_one_categorical_param(self) -> "DailyCostQueryParams":

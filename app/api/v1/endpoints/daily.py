@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
 from pydantic import ValidationError
 
 from app.schemas.daily import DailyCostQueryParams, DailyCostResponse, DailyCostRow
@@ -13,7 +15,7 @@ router = APIRouter()
     response_model_exclude_none=True,
 )
 async def get_daily_cost(
-    params: DailyCostQueryParams = Depends(),
+    params: Annotated[DailyCostQueryParams, Query()],
     athena_service: AthenaService = Depends(get_athena_service),
 ) -> DailyCostResponse:
     raw_rows = await athena_service.get_daily_cost(params)
