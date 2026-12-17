@@ -67,8 +67,12 @@ class DailyCostQueryParams(BaseModel):
 
 
 class DailyCostRow(BaseModel):
-    usage_date: str
-    total_daily_cost: str
+    """One day's total cost. Only the dimensions used as filters are included."""
+
+    usage_date: str = Field(description="Date of usage, YYYY-MM-DD.")
+    total_daily_cost: str = Field(
+        description="Total cost for the day in USD, as a decimal string.",
+    )
 
     account_name: str | None = None
     product_region_code: str | None = None
