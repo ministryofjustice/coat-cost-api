@@ -8,6 +8,11 @@ Proof of Concept API for retrieving cloud cost data.
 - Docker, to run this in a container
 - AWS SSO access to the `modernisation-platform-developer` profile, with
   permissions to query Athena in `coat-development`
+- A `.env` file in the repo root (copy `.env.example`). Set `API_KEY` to a random value of at least 32 characters, e.g.:
+
+  ```bash
+  python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+  ```
 
 ## Running locally
 
@@ -48,9 +53,16 @@ make stop    # stop the running container
 make shell   # open a shell inside the running container
 make health  # curl the /health endpoint
 ```
+
 ---
 
 ## curl commands to test /daily endpoints: 
+
+`/daily` needs the API key from your `.env`:
+
+```bash
+export API_KEY=<the value of API_KEY in your .env>
+```
 
 ### Health check - no AWS dependency
 ```
@@ -59,34 +71,34 @@ curl "http://localhost:8000/health"
 
 ### Single dimension filter - returns real data
 ```
-curl "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=HMPPS"
+curl -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=HMPPS"
 ```
 
 ### Multiple dimensions at once
 ```
-curl "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=LAA&region=eu-west-2"
+curl -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=LAA&region=eu-west-2"
 ```
 
 ### Missing required categorical param - expect a clean 422
 ```
-curl "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10"
+curl -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10"
 ```
 
 ### Missing required date params entirely - expect a 422
 ```
-curl "http://localhost:8000/api/v1/cloud-cost/daily?business_unit=HMPPS"
+curl -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?business_unit=HMPPS"
 ```
 
 ### Returns an empty result - handled gracefully
 ```
-curl "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=NOT_A_REAL_UNIT"
+curl -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-12-01&end_usage_date=2025-12-10&business_unit=NOT_A_REAL_UNIT"
 ```
 
 #### Concurrency check
 ```
 time (
-  curl -s -o /dev/null -w "req1: %{http_code} in %{time_total}s\n" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-01-01&end_usage_date=2025-12-24&business_unit=HMPPS" &
-  curl -s -o /dev/null -w "req2: %{http_code} in %{time_total}s\n" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-01-01&end_usage_date=2025-12-24&business_unit=LAA" &
+  curl -s -o /dev/null -w "req1: %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-01-01&end_usage_date=2025-12-24&business_unit=HMPPS" &
+  curl -s -o /dev/null -w "req2: %{http_code} in %{time_total}s\n" -H "Authorization: Bearer $API_KEY" "http://localhost:8000/api/v1/cloud-cost/daily?start_usage_date=2025-01-01&end_usage_date=2025-12-24&business_unit=LAA" &
   wait
 )
 ```
@@ -98,34 +110,31 @@ This repo uses `ruff` for linting/import sorting and `mypy` for static type
 checking, both configured in `pyproject.toml`.
 
 ```bash
-uv run ruff check .    # lint
-uv run ruff format .   # auto-format
-uv run mypy            # type check
+uv run ruff check app/          # lint
+uv run ruff format app/         # auto-format
+uv run mypy app/                # type check
+uv run pytest -q                # tests
 ```
 
 ## Project structure
 
 ```
 app/
-├── main.py                — creates the app, registers global exception
-│                             handlers, defines /health
+├── main.py              — creates the app, registers exception handlers, defines /health
 ├── api/v1/
-│   ├── router.py           — collects all v1 endpoint routers
+│   ├── router.py        — collects all v1 endpoint routers
 │   └── endpoints/
-│       └── daily.py        — GET /api/v1/cloud-cost/daily
+│       └── daily.py     — GET /api/v1/cloud-cost/daily
 ├── core/
-│   └── config.py           — env-driven settings (region, database, etc.)
+│   ├── auth.py          — API key check
+│   └── config.py        — env-driven settings
 ├── schemas/
-│   └── daily.py             — Pydantic request/response shapes for /daily
+│   └── daily.py         — request/response shapes for /daily
 └── services/
-│    └── athena.py            — AthenaService, query builder, aioboto3 calls
-│                             handlers, defines /health
-├── tests                   - Full test suite (mirrors /app structure)
-│   ├── README.md
-│   ├── __init__.py
-│   ├── conftest.py
-│   └── v1/ 
-└── docs/                      # Design approach documentation 
+    ├── athena.py        — AthenaService, aioboto3 calls
+    └── query_builder/   — SQL builders, by domain
+tests/                   — test suite, mirrors app/
+docs/                    — design and how-to docs
 ```
 
 ## Snyk alerts
@@ -136,7 +145,7 @@ A failed Snyk Container or Snyk Code job still fails a pull request, but it post
 
 | Variable | Value |
 | --- | --- |
-| `repository` | `ministryofjustice/coat-fastapi-poc` |
+| `repository` | `ministryofjustice/coat-cost-api` |
 | `run_id` | Link to the Actions run, used by **Open Github Action** |
 
 The trigger URL is the `COAT_NOTIFICATIONS_SLACK_WEBHOOK` repository secret.
