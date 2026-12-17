@@ -18,6 +18,12 @@ async def get_daily_cost(
     params: Annotated[DailyCostQueryParams, Query()],
     athena_service: AthenaService = Depends(get_athena_service),
 ) -> DailyCostResponse:
+    """Returns daily cost totals for a date range.
+
+    At least one filter is required alongside the dates: account_name, region,
+    environment, business_unit, application, namespace, service_area, owner
+    or product_name. Filters are exact, case-sensitive matches.
+    """
     raw_rows = await athena_service.get_daily_cost(params)
     try:
         rows = [DailyCostRow.model_validate(row) for row in raw_rows]

@@ -2,8 +2,6 @@ from datetime import date
 
 from pydantic import BaseModel, Field, model_validator
 
-EXACT_MATCH = "Exact, case-sensitive match."
-
 
 class DailyCostQueryParams(BaseModel):
     start_usage_date: date = Field(
@@ -13,32 +11,24 @@ class DailyCostQueryParams(BaseModel):
         description="End of the date range (inclusive), YYYY-MM-DD"
     )
 
-    account_name: str | None = Field(
-        default=None, description=f"AWS account name. {EXACT_MATCH}"
-    )
+    account_name: str | None = Field(default=None, description="AWS account name.")
     region: str | None = Field(
-        default=None, description=f"AWS region code, e.g. eu-west-2. {EXACT_MATCH}"
+        default=None, description="AWS region code, e.g. eu-west-2."
     )
     environment: str | None = Field(
-        default=None, description=f"Environment, e.g. Production. {EXACT_MATCH}"
+        default=None, description="Environment, e.g. Production."
     )
     business_unit: str | None = Field(
         default=None,
-        description=f"Business unit, e.g. HMPPS or Central Digital. {EXACT_MATCH}",
+        description="Business unit, e.g. HMPPS or Central Digital.",
     )
-    application: str | None = Field(
-        default=None, description=f"Application tag. {EXACT_MATCH}"
-    )
+    application: str | None = Field(default=None, description="Application tag.")
     namespace: str | None = Field(
-        default=None, description=f"Cloud Platform namespace tag. {EXACT_MATCH}"
+        default=None, description="Cloud Platform namespace tag."
     )
-    service_area: str | None = Field(
-        default=None, description=f"Service area tag. {EXACT_MATCH}"
-    )
-    owner: str | None = Field(default=None, description=f"Owner tag. {EXACT_MATCH}")
-    product_name: str | None = Field(
-        default=None, description=f"AWS product name. {EXACT_MATCH}"
-    )
+    service_area: str | None = Field(default=None, description="Service area tag.")
+    owner: str | None = Field(default=None, description="Owner tag.")
+    product_name: str | None = Field(default=None, description="AWS product name.")
 
     limit: int = Field(
         default=100, ge=1, le=1500, description="Maximum rows to return."
