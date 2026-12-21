@@ -10,6 +10,15 @@ metadata:
   annotations:
     external-dns.alpha.kubernetes.io/set-identifier: {{ $fullName }}-{{ .Release.Namespace }}-green
     external-dns.alpha.kubernetes.io/aws-weight: "100"
+    {{- if .Values.ingress.modsecurity.enabled }}
+    nginx.ingress.kubernetes.io/enable-modsecurity: "true"
+    nginx.ingress.kubernetes.io/modsecurity-snippet: |
+      {{- if eq .Values.ingress.modsecurity.ruleEngine "DetectionOnly" }}
+      SecAuditEngine On
+      {{- end }}
+      SecRuleEngine {{ .Values.ingress.modsecurity.ruleEngine }}
+      SecDefaultAction "phase:2,pass,log,tag:github_team={{ required "ingress.modsecurity.githubTeam is required when ModSecurity is enabled" .Values.ingress.modsecurity.githubTeam }},tag:app={{ include "coat-cost-api.name" . }}"
+    {{- end }}
 spec:
   ingressClassName: {{ .Values.ingress.className | default "default" | quote }}
   tls:

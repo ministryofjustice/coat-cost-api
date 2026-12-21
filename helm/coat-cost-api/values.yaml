@@ -61,6 +61,10 @@ ingress:
   host: ""
   className: ""        # empty = "default" (via the template's default)
   tlsSecretName: ""    # empty = uses the platform certificate
+  modsecurity:
+    enabled: false
+    ruleEngine: DetectionOnly
+    githubTeam: cloud-optimisation-and-accountability
 
 
 resources: {}
