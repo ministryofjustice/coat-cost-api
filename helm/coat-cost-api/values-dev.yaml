@@ -12,8 +12,8 @@ ingress:
   enabled: true
   host: coat-cost-api-dev.cloud-platform.service.justice.gov.uk
   className: modsec-non-prod
-  # DetectionOnly logs rule matches without blocking. In this mode the template
-  # also sets SecAuditEngine "On", which logs every request, not just matches.
+  # Blocking is on (SecRuleEngine "On"). Matched requests get a 403 from nginx
+  # and never reach the app. Pls set to DetectionOnly to log without blocking requests.
   modsecurity:
     enabled: true
-    ruleEngine: DetectionOnly
+    ruleEngine: "On"
