@@ -12,3 +12,9 @@ ingress:
   enabled: true
   host: coat-cost-api.service.justice.gov.uk
   tlsSecretName: coat-cost-api-prod-cert
+  className: modsec
+  # DetectionOnly logs rule matches without blocking. In this mode the template
+  # also sets SecAuditEngine "On", which logs every request, not just matches.
+  modsecurity:
+    enabled: true
+    ruleEngine: DetectionOnly
