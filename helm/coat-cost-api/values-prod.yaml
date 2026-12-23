@@ -17,4 +17,4 @@ ingress:
   # also sets SecAuditEngine "On", which logs every request, not just matches.
   modsecurity:
     enabled: true
-    ruleEngine: DetectionOnly
+    ruleEngine: "On"
