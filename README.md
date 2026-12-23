@@ -1,5 +1,7 @@
 # COAT COST API - POC
 
+[![MOJ Repository Compliance Badge](https://github-community.service.justice.gov.uk/repository-standards/api/coat-cost-api/badge)](https://github-community.service.justice.gov.uk/repository-standards/technical-standard/repositories/coat-cost-api)
+
 Proof of Concept API for retrieving cloud cost data.
 
 ## Prerequisites (for dev)
